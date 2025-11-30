@@ -1,0 +1,139 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Multi-tenant models
+model Tenant {
+  id                String    @id @default(cuid())
+  name              String
+  shopifyStoreUrl   String    @unique
+  shopifyAccessToken String
+  shopifyApiKey     String?
+  shopifyApiSecret  String?
+  email             String    @unique
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  // Relations
+  customers         Customer[]
+  orders            Order[]
+  products          Product[]
+  customEvents      CustomEvent[]
+  
+  @@map("tenants")
+}
+
+model Customer {
+  id                String    @id @default(cuid())
+  shopifyCustomerId String
+  tenantId          String
+  email             String?
+  firstName         String?
+  lastName          String?
+  phone             String?
+  totalSpent        Decimal   @default(0)
+  ordersCount       Int       @default(0)
+  acceptsMarketing  Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  // Relations
+  tenant            Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orders            Order[]
+  
+  @@unique([shopifyCustomerId, tenantId])
+  @@map("customers")
+}
+
+model Product {
+  id                String    @id @default(cuid())
+  shopifyProductId  String
+  tenantId          String
+  title             String
+  handle            String?
+  vendor            String?
+  productType       String?
+  tags              String[]
+  price             Decimal?
+  compareAtPrice    Decimal?
+  inventoryQuantity Int       @default(0)
+  status            String    @default("active")
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  // Relations
+  tenant            Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orderItems        OrderItem[]
+  
+  @@unique([shopifyProductId, tenantId])
+  @@map("products")
+}
+
+model Order {
+  id                String      @id @default(cuid())
+  shopifyOrderId    String
+  tenantId          String
+  customerId        String?
+  orderNumber       String
+  email             String?
+  totalPrice        Decimal
+  subtotalPrice     Decimal
+  totalTax          Decimal     @default(0)
+  currency          String      @default("USD")
+  financialStatus   String
+  fulfillmentStatus String?
+  orderDate         DateTime
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  
+  // Relations
+  tenant            Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer          Customer?   @relation(fields: [customerId], references: [id])
+  orderItems        OrderItem[]
+  
+  @@unique([shopifyOrderId, tenantId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                String    @id @default(cuid())
+  orderId           String
+  productId         String
+  variantId         String?
+  quantity          Int
+  price             Decimal
+  totalPrice        Decimal
+  title             String
+  variantTitle      String?
+  
+  // Relations
+  order             Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product           Product   @relation(fields: [productId], references: [id])
+  
+  @@map("order_items")
+}
+
+// Custom events for advanced analytics
+model CustomEvent {
+  id                String    @id @default(cuid())
+  tenantId          String
+  eventType         String    // e.g., 'cart_abandoned', 'product_viewed', etc.
+  customerId        String?
+  sessionId         String?
+  eventData         Json      // Flexible JSON field for event-specific data
+  timestamp         DateTime  @default(now())
+  
+  // Relations
+  tenant            Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  @@map("custom_events")
+}

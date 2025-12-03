@@ -19,6 +19,7 @@ const insightsRoutes = require('./routes/insights');
 const webhookRoutes = require('./routes/webhook');
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3001;
 
 // Rate limiting
